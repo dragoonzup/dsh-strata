@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { registerStrataRoutes, readJsonBody } from '../lib/http.js'
+import { registerStrataRoutes, readJsonBody, BUILD } from '../lib/http.js'
 
 function mockWebServer() {
   const routes = []
@@ -68,6 +68,7 @@ test('GET /strata-state/state отдаёт снимок', async () => {
   const payload = await response.json()
   assert.equal(payload.ok, true)
   assert.equal(payload.plugin, 'strata')
+  assert.equal(payload.version, BUILD)
   assert.equal(payload.state.phase, 'running')
   assert.equal(payload.serverTime, 'T')
 })
