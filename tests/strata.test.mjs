@@ -224,8 +224,12 @@ test('command start: сервер не готов → error после тайм�
   })
   await controller.init()
   const pending = controller.command('start')
+  // Даём контроллеру дойти до первого опроса готовности (иначе дедлайн
+  // посчитается от момента первого срабатывания таймера, а не от команды).
+  await new Promise((resolve) => setImmediate(resolve))
   assert.equal(controller.snapshot().phase, 'starting')
-  await clock.advance(15000)
+  // Ровно до таймаута готовности: опрос после ошибки (resync в off) сюда не попадает.
+  await clock.advance(11000)
   const result = await pending
   assert.equal(result.ok, false)
   assert.match(controller.snapshot().error, /did not become ready/)
@@ -257,7 +261,14 @@ test('command stop с пропавшим health → off', async () => {
       if (!healthAlive) throw new Error('ECONNREFUSED')
       return okResponse(HEALTH_OK)
     },
-    '/metrics': METRICS, '/v1/status': STATUS,
+    '/metrics': () => {
+      if (!healthAlive) throw new Error('ECONNREFUSED')
+      return okResponse(METRICS)
+    },
+    '/v1/status': () => {
+      if (!healthAlive) throw new Error('ECONNREFUSED')
+      return okResponse(STATUS)
+    },
   })
   const clock = createFakeClock()
   const spawn = makeSpawn((args) => {
@@ -406,6 +417,55 @@ test('команда во время другой команды → отказ 
   controller.dispose()
 })
 
+test('опрос: сервер достижим при фазе error/off → running', async () => {
+  let alive = false
+  const fetcher = makeFetch({
+    '/health': () => {
+      if (!alive) throw new Error('ECONNREFUSED')
+      return okResponse(HEALTH_OK)
+    },
+    '/metrics': () => {
+      if (!alive) throw new Error('ECONNREFUSED')
+      return okResponse(METRICS)
+    },
+    '/v1/status': () => {
+      if (!alive) throw new Error('ECONNREFUSED')
+      return okResponse(STATUS)
+    },
+  })
+  const clock = createFakeClock()
+  const spawn = makeSpawn((args) => {
+    if (args[0] === 'profile') return CLI_OK(profilesStdout(['p1']))
+    if (args[1] === 'status') return CLI_OK(JSON.stringify(alive
+      ? { ok: true, state: 'ready', api_url: 'http://s1:8080' }
+      : { ok: true, state: 'stopped' }))
+    if (args[1] === 'start') return CLI_OK(JSON.stringify({ ok: false, error: { code: 1, message: 'boom' } }))
+    return CLI_OK('{}')
+  })
+  const controller = createStrataController({
+    config: resolveConfig({ pollMs: 1000 }).config,
+    cli: { exe: 'C:\\strata.cmd', source: 'LOCALAPPDATA' },
+    log: () => {},
+    spawnImpl: spawn.fn,
+    fetchImpl: fetcher.fn,
+    timers: clock.timers,
+    now: clock.now,
+  })
+  await controller.init()
+  assert.equal(controller.snapshot().phase, 'off')
+  // Команда падает в error (CLI отказал)...
+  const result = await controller.command('start')
+  assert.equal(result.ok, false)
+  assert.equal(controller.snapshot().phase, 'error')
+  // ...но сервер всё-таки поднялся внешним процессом: resync через CLI находит
+  // его адрес и поднимает фазу в running.
+  alive = true
+  await clock.advance(1000)
+  assert.equal(controller.snapshot().phase, 'running')
+  assert.equal(controller.snapshot().api_url, 'http://s1:8080')
+  controller.dispose()
+})
+
 test('неизвестное действие → отказ', async () => {
   const { controller } = setup()
   await controller.init()
@@ -414,3 +474,4 @@ test('неизвестное действие → отказ', async () => {
   assert.match(result.error, /unknown action/)
   controller.dispose()
 })
+

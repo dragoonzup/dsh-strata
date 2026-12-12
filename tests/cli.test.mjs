@@ -146,3 +146,23 @@ test('spawnStrata: таймаут убивает процесс и помеча�
   assert.equal(result.timedOut, true)
   assert.equal(childRef.killed, true)
 })
+
+test('spawnStrata: resolves по exit, пока stdio держит фоновый демон (нет close)', async () => {
+  // `runtime start` наследует pipe-потоки фоновым хостом Strata: close не
+  // наступает, пока сервер жив — регрессия на «start вечере в starting».
+  const child = new EventEmitter()
+  child.stdout = new EventEmitter()
+  child.stderr = new EventEmitter()
+  child.killed = false
+  child.kill = () => { child.killed = true }
+  queueMicrotask(() => {
+    child.stdout.emit('data', '{"ok": true, "instance_id": "x"}')
+    child.emit('exit', 0)
+    // намеренно без 'close'
+  })
+  const result = await spawnStrata({ exe: '/bin/strata' }, ['runtime', 'start'], { spawnImpl: () => child, platform: 'linux', timeoutMs: 5000 })
+  assert.equal(result.code, 0)
+  assert.equal(result.spawnError, false)
+  assert.equal(result.timedOut, false)
+  assert.match(result.stdout, /instance_id/)
+})
