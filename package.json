@@ -1,0 +1,53 @@
+{
+  "name": "@local/dsh-strata",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Strata control on the DSH main page: a status pill in the workspace/mode selector row (grey dot + off, yellow dot + starting, green dot + live tokens/s), start/stop/restart through the strata CLI, telemetry from the server HTTP API, and a settings menu (profile, auto-start, poll interval, CLI path, server URL).",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./lib/*.js": "./lib/*.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "README.md",
+    "LICENSE",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "cordis",
+    "plugin",
+    "strata",
+    "llm",
+    "inference"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.18.1"
+  }
+}

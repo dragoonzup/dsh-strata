@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Strata control",
+    "description": "Start, stop and configure the local Strata inference server from the DSH main page. A status pill sits in the workspace/mode selector row: grey dot + Off, yellow dot + Starting…, green dot + live tokens/s (falling back to the last request's rate); one click starts or stops the server through `strata runtime start/stop`. The chevron opens a settings menu: model, profile, server URL, speed, GPU/RAM, uptime, restart/refresh/open actions, profile picker, start-with-DSH toggle, poll interval, CLI path and server URL override — all persisted through the profile config editor. Telemetry is polled from the server HTTP API (`/metrics`, `/v1/status`), lifecycle from the Strata CLI; the server address is discovered via `strata runtime status`. Covered by unit tests (`node --test`: config, CLI quoting/parsing, controller state machine, HTTP routes, host boot, client store/component).",
+    "detail": "docs/DETAIL.md"
+  }
+}
